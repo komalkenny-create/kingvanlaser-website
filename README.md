@@ -64,6 +64,12 @@ Then open <http://127.0.0.1:8788/>.
 - Replaced placeholder `lastmod` values with actual publication or modification dates.
 - Added `FAQPage` JSON-LD schema to `faq.html`.
 
+#### Link maintenance
+
+- Fixed 52 broken `../LOGO.png` paths on article pages.
+- Updated 12 legacy news pages to use current navigation targets and removed a missing stylesheet reference.
+- Removed or repointed links to unpublished articles; the internal link audit now reports zero dead targets.
+
 #### Registration removal
 
 - Deleted `signin.html`, `signup.html`, and `dashboard.html`.
