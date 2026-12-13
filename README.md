@@ -41,7 +41,7 @@ Then open <http://127.0.0.1:8788/>.
 #### HTTPS and GitHub Pages
 
 - Re-saved the `kingvanlaser.com` custom domain in Pages and requested a certificate covering both the apex domain and `www.kingvanlaser.com`.
-- Enforce HTTPS is enabled once the new certificate is approved.
+- Enabled **Enforce HTTPS** after the new certificate was approved.
 - `www.kingvanlaser.com` is configured as a Pages alias and redirects to the apex domain over HTTPS.
 
 #### Product pages
