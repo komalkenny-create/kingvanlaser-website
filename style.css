@@ -57,6 +57,7 @@ ul { list-style: none; }
 }
 .logo-icon { width: 36px; height: 36px; color: var(--primary); }
 .logo-img { height: 80px; width: auto; max-width: 300px; object-fit: contain; }
+.navbar .logo-text { position: relative; left: -10px; }
 
 /* Search Bar */
 .search-bar {
