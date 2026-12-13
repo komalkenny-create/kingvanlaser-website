@@ -1,27 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  
-  <!-- 首页 -->
   <url>
     <loc>https://kingvanlaser.com/</loc>
-    <lastmod>2026-04-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
-
-  <!-- 核心页面 -->
   <url>
     <loc>https://kingvanlaser.com/about.html</loc>
-    <lastmod>2026-04-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://kingvanlaser.com/product-1.html</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/product-2.html</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/product-3.html</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/product-4.html</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://kingvanlaser.com/blog.html</loc>
-    <lastmod>2026-04-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://kingvanlaser.com/blog-why-mark-thermal-strips.html</loc>
@@ -36,36 +56,117 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://kingvanlaser.com/blog-marking-enclosure-fume-extraction-thermal-strips.html</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/blog-laser-marking-machine-maintenance-contract-guide.html</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/blog-laser-marking-machine-acceptance-test-protocol.html</loc>
+    <lastmod>2026-11-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/blog-uv-laser-marking-contrast-drift-maintenance.html</loc>
+    <lastmod>2026-11-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/blog-uv-laser-marking-mes-erp-integration-guide.html</loc>
+    <lastmod>2026-10-23</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/blog-uv-laser-marking-safety-enclosure-guide.html</loc>
+    <lastmod>2026-10-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/blog-the-four-cost-drivers-that-never-appear-on-the-quo.html</loc>
+    <lastmod>2026-10-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/blog-uv-laser-marking-preventive-maintenance-guide.html</loc>
+    <lastmod>2026-09-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://kingvanlaser.com/news.html</loc>
-    <lastmod>2026-04-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
-
-  <!-- 产品页 -->
   <url>
-    <loc>https://kingvanlaser.com/product-1.html</loc>
-    <lastmod>2026-04-22</lastmod>
+    <loc>https://kingvanlaser.com/news-2026-12-12-thermal-strip-marking-changeover-engineering.html</loc>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://kingvanlaser.com/product-2.html</loc>
-    <lastmod>2026-04-22</lastmod>
+    <loc>https://kingvanlaser.com/news-2026-11-18-thermal-strip-marking-quality-records-traceability.html</loc>
+    <lastmod>2026-11-18</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://kingvanlaser.com/product-3.html</loc>
-    <lastmod>2026-04-22</lastmod>
+    <loc>https://kingvanlaser.com/news-2026-11-11-thermal-strip-marking-batch-changeover.html</loc>
+    <lastmod>2026-11-11</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://kingvanlaser.com/product-4.html</loc>
-    <lastmod>2026-04-22</lastmod>
+    <loc>https://kingvanlaser.com/news-2026-10-28.html</loc>
+    <lastmod>2026-10-28</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.6</priority>
   </url>
-
+  <url>
+    <loc>https://kingvanlaser.com/news-2026-10-21.html</loc>
+    <lastmod>2026-10-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/news-2026-10-14.html</loc>
+    <lastmod>2026-10-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/news-2026-10-08.html</loc>
+    <lastmod>2026-10-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/news-2026-09-30.html</loc>
+    <lastmod>2026-09-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/news-2026-09-23.html</loc>
+    <lastmod>2026-09-23</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://kingvanlaser.com/faq.html</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
 </urlset>

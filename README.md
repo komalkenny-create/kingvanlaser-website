@@ -58,6 +58,12 @@ Then open <http://127.0.0.1:8788/>.
 - Removed the BOM artifact from `index.html` and swept all HTML files for byte-order marks.
 - All 48 HTML pages now start directly with `<!DOCTYPE html>` and contain no BOM or replacement characters.
 
+#### SEO
+
+- Expanded `sitemap.xml` from 10 to 28 URLs: the 8 newest existing blog posts, 9 news posts, and `faq.html`.
+- Replaced placeholder `lastmod` values with actual publication or modification dates.
+- Added `FAQPage` JSON-LD schema to `faq.html`.
+
 #### Registration removal
 
 - Deleted `signin.html`, `signup.html`, and `dashboard.html`.
