@@ -127,61 +127,6 @@ document.getElementById('productModal').addEventListener('click', function(e) {
     if (e.target === this) closeProductModal();
 });
 
-// Sign In / Sign Up Functions
-function openSignIn() {
-    document.getElementById('signInModal').classList.add('active');
-    document.body.style.overflow = 'hidden';
-}
-
-function closeSignInModal() {
-    document.getElementById('signInModal').classList.remove('active');
-    document.body.style.overflow = '';
-}
-
-function openSignUp() {
-    document.getElementById('signUpModal').classList.add('active');
-    document.body.style.overflow = 'hidden';
-}
-
-function closeSignUpModal() {
-    document.getElementById('signUpModal').classList.remove('active');
-    document.body.style.overflow = '';
-}
-
-function switchToSignUp() {
-    closeSignInModal();
-    setTimeout(openSignUp, 200);
-}
-
-function switchToSignIn() {
-    closeSignUpModal();
-    setTimeout(openSignIn, 200);
-}
-
-document.getElementById('signInModal').addEventListener('click', function(e) {
-    if (e.target === this) closeSignInModal();
-});
-
-document.getElementById('signUpModal').addEventListener('click', function(e) {
-    if (e.target === this) closeSignUpModal();
-});
-
-document.getElementById('signInBtn').addEventListener('click', openSignIn);
-document.getElementById('signUpBtn').addEventListener('click', openSignUp);
-
-// Form Submissions
-document.getElementById('signInForm').addEventListener('submit', function(e) {
-    e.preventDefault();
-    alert('Sign in functionality would connect to backend authentication system.');
-    closeSignInModal();
-});
-
-document.getElementById('signUpForm').addEventListener('submit', function(e) {
-    e.preventDefault();
-    alert('Account created successfully! Welcome to LaserMark Pro.');
-    closeSignUpModal();
-});
-
 document.getElementById('contactForm').addEventListener('submit', function(e) {
     e.preventDefault();
     const form = this;
@@ -273,8 +218,6 @@ document.addEventListener('click', function(e) {
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeProductModal();
-        closeSignInModal();
-        closeSignUpModal();
     }
 });
 
