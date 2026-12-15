@@ -37,7 +37,7 @@ jobs:
       - name: Write and fact-check
         env:
           BLOG_API_ENDPOINT: https://api.deepseek.com/chat/completions
-          BLOG_MODEL: deepseek-v4-pro
+          BLOG_MODEL: deepseek-flash
           BLOG_REASONING_OPTIONS: '{"thinking":{"type":"enabled"},"reasoning_effort":"max"}'
           BLOG_WRITER_API_KEY: ${{ secrets.BLOG_WRITER_API_KEY }}
         run: node automation/blog/run.mjs draft --site "$BLOG_SITE"
