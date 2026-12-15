@@ -1,0 +1,90 @@
+name: Weekly industry blog and Pages
+on:
+  push:
+    branches: [main, master]
+  schedule:
+    - cron: '23 1 * * 6'
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Operation to run
+        type: choice
+        default: preview
+        options: [preview, deploy-current]
+permissions: {}
+concurrency:
+  group: pages-deployment
+  cancel-in-progress: false
+
+jobs:
+  article:
+    if: (github.event_name == 'schedule' && vars.BLOG_PUBLISH_WEEKLY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.operation == 'preview')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    env:
+      BLOG_SITE: ${{ github.event.repository.name == 'kingvanlaser-website' && 'kingvanlaser' || 'chinakomal' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Write and fact-check
+        env:
+          BLOG_API_ENDPOINT: https://api.deepseek.com/chat/completions
+          BLOG_MODEL: deepseek-v4-pro
+          BLOG_REASONING_OPTIONS: '{"thinking":{"type":"enabled"},"reasoning_effort":"max"}'
+          BLOG_WRITER_API_KEY: ${{ secrets.BLOG_WRITER_API_KEY }}
+        run: node automation/blog/run.mjs draft --site "$BLOG_SITE"
+      - name: Save article preview
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: article-preview
+          path: blog-preview/blog-technical-*.html
+          if-no-files-found: error
+          retention-days: 14
+      - name: Commit reviewed article and links
+        id: commit
+        if: github.event_name == 'schedule'
+        env:
+          BLOG_SITES_TOKEN: ${{ github.token }}
+        run: node automation/blog/run.mjs commit --site "$BLOG_SITE"
+
+  deploy:
+    needs: article
+    if: always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'deploy-current') || (github.event_name == 'schedule' && needs.article.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.article.outputs.sha || github.sha }}
+          persist-credentials: false
+      - name: Stage site files
+        run: |
+          set -o pipefail
+          mkdir _site
+          git archive HEAD -- . ':(exclude)automation/blog/**' | tar -x -C _site
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: _site
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        id: pages
+      - name: Confirm new post and blog listing are public
+        if: github.event_name == 'schedule'
+        env:
+          BLOG_SITE: ${{ github.event.repository.name == 'kingvanlaser-website' && 'kingvanlaser' || 'chinakomal' }}
+        run: node automation/blog/run.mjs verify --site "$BLOG_SITE"
