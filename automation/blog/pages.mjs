@@ -23,13 +23,14 @@ export function existingArticles(index, site) {
     .filter(Boolean).slice(0, 80);
 }
 
-function articleCard(site, path, title, summary, date) {
+function articleCard(site, path, title, summary, date, minutes, image) {
   const label = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(date));
   if (site.name === "KINGVAN") {
     return [
       '<article class="blog-full-card">',
+      image,
       '  <div class="blog-full-content">',
-      '    <div class="blog-meta"><span>' + label + '</span><span>Technical</span></div>',
+      '    <div class="blog-meta"><span>' + label + '</span><span>' + minutes + ' min read</span><span>Technical</span></div>',
       '    <h2>' + title + '</h2>',
       '    <p>' + summary + '</p>',
       '    <a href="' + path + '" class="read-more">Read Full Article →</a>',
@@ -52,12 +53,12 @@ function articleCard(site, path, title, summary, date) {
   ].join("\n");
 }
 
-function articlePage(site, index, url, date, title, summary, article, sources) {
-  const navigation = exactlyOne(index, /<nav\b[^>]*class="navbar"[^>]*>[\s\S]*?<\/nav>/g, "primary navigation");
-  const footer = exactlyOne(index, /<footer\b[^>]*>[\s\S]*?<\/footer>/g, "footer");
-  const siteStyles = index.match(/<link\b[^>]*rel="stylesheet"[^>]*>/g)?.join("\n") ?? "";
-  const sharedStyles = index.match(/<style>[\s\S]*?<\/style>/)?.[0] ?? "";
-  const scripts = index.match(/<script\s+src="(?:nav|main|script)\.js"[^>]*><\/script>/g)?.join("\n") ?? "";
+function articlePage(site, template, url, date, title, summary, article, sources, minutes) {
+  const navigation = exactlyOne(template, /<nav\b[^>]*>[\s\S]*?<\/nav>/g, "primary navigation");
+  const footer = exactlyOne(template, /<footer\b[^>]*>[\s\S]*?<\/footer>/g, "footer");
+  const styles = template.match(/<link\b[^>]*(?:rel="stylesheet"|fonts\.googleapis\.com|rel="icon")[^>]*>|<style>[\s\S]*?<\/style>/g)?.join("\n") ?? "";
+  if (!styles.includes(".article-content") || !styles.includes(".article-header")) throw new Error("The site article styles are missing");
+  const scripts = template.match(/<script\s+src="(?:nav|main|script)\.js"[^>]*><\/script>/g)?.join("\n") ?? "";
   const used = [...new Set(article.sections.flatMap(section => section.paragraphs.flatMap(paragraph => paragraph.sources)))];
   const href = id => escapeText(sources[id].url);
   const body = article.sections.map(section => [
@@ -71,6 +72,21 @@ function articlePage(site, index, url, date, title, summary, article, sources) {
     })
   ].join("\n")).join("\n");
   const references = used.map(id => '<li><a href="' + href(id) + '">' + escapeText(sources[id].title) + '</a></li>').join("\n");
+  const kingvan = site.name === "KINGVAN";
+  const label = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(date));
+  const author = kingvan ? "" : "<span>✍️ By CHINA KOMAL Team</span>";
+  const heading = '<h1>' + title + '</h1><div class="article-meta"><span>📅 <time datetime="' + date + '">' + label
+    + '</time></span>' + author + '<span>⏱️ ' + minutes + ' min read</span></div>';
+  const back = '<a href="blog.html" class="back-link">← Back to Blog</a>';
+  const contact = '<div class="cta-box"><h3>Questions about this application?</h3><a href="'
+    + (kingvan ? 'index.html#contact" class="btn btn-primary' : 'index-en.html#contact" class="cta-button')
+    + '">Contact Us →</a></div>';
+  const contents = '<div class="article-content"><p>' + summary + '</p>\n' + body
+    + '\n<h2>Sources</h2><ol>' + references + '</ol>\n' + contact + '</div>';
+  const layout = kingvan
+    ? '<main class="article-page"><div class="container">' + back + '<article class="article-container">'
+      + '<header class="article-header">' + heading + '</header>' + contents + '</article></div></main>'
+    : '<header class="article-header">' + heading + '</header><main class="container">' + contents + back + '</main>';
   return [
     '<!doctype html>', '<html lang="en">', '<head>', '<meta charset="UTF-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -81,43 +97,43 @@ function articlePage(site, index, url, date, title, summary, article, sources) {
     '<meta property="og:description" content="' + summary + '">',
     '<meta property="og:url" content="' + url + '">',
     '<meta property="article:published_time" content="' + date + '">',
-    '<link rel="canonical" href="' + url + '">', siteStyles, sharedStyles,
-    '<style>',
-    '.technical-article{max-width:49rem;margin:3rem auto;padding:1rem 1.5rem;font-size:1.05rem;line-height:1.7;color:#162c45}',
-    '.technical-article h1{font-size:clamp(1.9rem,5vw,3rem);line-height:1.13;margin:1rem 0}',
-    '.technical-article h2{font-size:1.45rem;margin:1.8rem 0 .6rem}',
-    '.technical-article p{margin:0 0 1rem}.technical-article ol{padding-left:1.6rem}',
-    '.technical-article a{color:#174d91;text-decoration:underline}',
-    '</style></head><body>', navigation,
-    '<main class="technical-article"><article>',
-    '<a href="blog.html">Back to Blog</a>',
-    '<h1>' + title + '</h1>',
-    '<time datetime="' + date + '">' + date + '</time>',
-    '<p>' + summary + '</p>', body,
-    '<h2>Sources</h2><ol>' + references + '</ol>',
-    '</article></main>', footer, scripts, '</body></html>', ''
+    '<link rel="canonical" href="' + url + '">', styles,
+    '</head><body>', navigation, layout, footer, scripts, '</body></html>', ''
   ].join("\n");
 }
 
-export function buildPages(site, { index, sitemap }, date, article, sources) {
+export function buildPages(site, { index, sitemap, template }, date, article, sources, { revise, words }) {
   if (index.split(site.indexMarker).length !== 2) throw new Error("Blog listing layout has changed");
   if (sitemap.split("</urlset>").length !== 2) throw new Error("Sitemap layout has changed");
   const path = postPath(date);
   const url = site.url + "/" + path;
-  if (index.includes('href="' + path + '"') || sitemap.includes("<loc>" + url + "</loc>")) {
-    throw new Error("The article is already present for " + date);
+  const listed = index.includes('href="' + path + '"');
+  const mapped = sitemap.includes("<loc>" + url + "</loc>");
+  if (listed !== revise || mapped !== revise) {
+    throw new Error("Inconsistent article and listing state for " + date);
   }
 
   const title = escapeText(article.title);
   const summary = escapeText(article.summary);
   const newline = index.includes("\r\n") ? "\r\n" : "\n";
   const indent = site.name === "KINGVAN" ? "                " : "            ";
-  const card = articleCard(site, path, title, summary, date).split("\n").map(line => indent + line).join(newline);
+  const minutes = Math.ceil(words / 220);
+  const image = site.name === "KINGVAN" ? index.match(/<div class="blog-full-image">\s*<svg\b[\s\S]*?<\/svg>\s*<\/div>/)?.[0] : "";
+  if (site.name === "KINGVAN" && !image) throw new Error("The existing blog card graphic is missing");
+  const card = articleCard(site, path, title, summary, date, minutes, image?.replace(/\s*\r?\n\s*/g, " "))
+    .split("\n").map(line => indent + line).join(newline);
   const sitemapNewline = sitemap.includes("\r\n") ? "\r\n" : "\n";
   const entry = "  <url><loc>" + url + "</loc><lastmod>" + date + "</lastmod></url>" + sitemapNewline;
+  let updatedIndex = index.replace(site.indexMarker, () => site.indexMarker + newline + card);
+  if (revise) {
+    const matches = [...index.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)]
+      .filter(match => match[0].includes('href="' + path + '"'));
+    if (matches.length !== 1) throw new Error("Expected one blog listing entry for revision");
+    updatedIndex = index.replace(matches[0][0], () => card.trimStart());
+  }
   return {
-    [path]: articlePage(site, index, url, date, title, summary, article, sources),
-    "blog.html": index.replace(site.indexMarker, () => site.indexMarker + newline + card),
-    "sitemap.xml": sitemap.replace("</urlset>", () => entry + "</urlset>")
+    [path]: articlePage(site, template, url, date, title, summary, article, sources, minutes),
+    "blog.html": updatedIndex,
+    "sitemap.xml": revise ? sitemap : sitemap.replace("</urlset>", () => entry + "</urlset>")
   };
 }

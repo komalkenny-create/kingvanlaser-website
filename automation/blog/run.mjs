@@ -37,8 +37,8 @@ async function snapshot(site) {
     return Buffer.from(response.content, "base64").toString("utf8");
   }
 
-  const [index, sitemap] = await Promise.all([file("blog.html"), file("sitemap.xml")]);
-  return { head, branchId: ref.node_id, index, sitemap };
+  const [index, sitemap, template] = await Promise.all([file("blog.html"), file("sitemap.xml"), file(site.templatePath)]);
+  return { head, branchId: ref.node_id, index, sitemap, template, file };
 }
 
 async function businessDate(explicit) {
@@ -133,10 +133,10 @@ async function checkLinks(sources) {
 const writeTask = [
   "Write one English trade blog article for the stated audience, as JSON with keys title, summary, sections. Keep the title within 120 characters and the summary within 260 characters.",
   "Each section has exactly heading and paragraphs; each paragraph has exactly text and sources (an array of source IDs).",
-  "Write 3 to 5 sections, around 350 to 650 words total, clear prose for industry buyers and engineers.",
+  "Write 6 to 8 sections totaling 1,200 to 1,600 English words in paragraph text. Plan 16 to 20 paragraphs of 70 to 95 words. Define important terms, add one clearly hypothetical qualitative comparison, and close with concrete checks grounded in the sources. Avoid repetition.",
   "Use only the supplied evidence. Cite every factual paragraph and make recommendations conditional and traceable.",
   "The title, summary and headings must also be supported. Use at least two independent publishers.",
-  "Choose a materially different reader question from all prior titles. Use the test question when supplied.",
+  "Choose a materially different reader question from all prior titles. Use the test question when supplied. For a revision, retain the specified title and question, and expand them using the evidence.",
   "Use plain prose, no HTML, manual links, made-up numbers, compliance claims, guarantees, or hazardous operating instructions.",
   "If the evidence cannot support a distinct article, return {\"insufficientEvidence\":true}."
 ].join(" ");
@@ -145,7 +145,7 @@ const editTask = [
   "Audit an English trade blog as a factual editor. Use only the supplied evidence notes and source IDs.",
   "Check every substantive claim in every element, including title, summary and headings.",
   "A paragraph must be directly supported by its own source IDs or explicitly be a qualified inference warranted by those facts.",
-  "Reject unsupported extrapolations, numbers, compliance claims, unsafe instructions and a materially duplicated reader question.",
+  "Reject unsupported extrapolations, numbers, compliance claims, unsafe instructions and a materially duplicated reader question in priorTitles. For a revision, keeping the revision title and topic is intentional.",
   "Respond {\"approved\":true,\"problems\":[]} only if every check passes, otherwise approved false with a nonempty problems array."
 ].join(" ");
 
@@ -156,7 +156,7 @@ function plainText(value, min, max) {
 
 export function validateArticle(article, sources, titles) {
   if (!article || !plainText(article.title, 12, 120) || !plainText(article.summary, 35, 340)
-      || !Array.isArray(article.sections) || article.sections.length < 3 || article.sections.length > 5) {
+      || !Array.isArray(article.sections) || article.sections.length < 5 || article.sections.length > 8) {
     throw new Error("Draft is missing a valid title, summary or sections");
   }
   const normalize = value => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -177,37 +177,59 @@ export function validateArticle(article, sources, titles) {
       for (const id of paragraph.sources) publishers.add(new URL(sources[id].url).hostname.replace(/^www\./, ""));
     }
   }
-  if (publishers.size < 2 || words < 275 || words > 800) throw new Error("Draft needs two publishers and 275–800 words");
+  if (publishers.size < 2) throw new Error("Draft needs two independent publishers");
+  if (words < 1200 || words > 1700) throw new Error("Draft is " + words + " words. Write 1200–1600 words and stay within 1200–1700.");
+  return words;
 }
 
-async function generate(site, date, out) {
-  const { head, branchId, index, sitemap } = await snapshot(site);
+async function generate(site, date, out, revise) {
+  const { head, branchId, index, sitemap, template, file } = await snapshot(site);
   await mkdir(out, { recursive: true });
-  if (index.includes('href="' + postPath(date) + '"')) {
+  const listed = index.includes('href="' + postPath(date) + '"');
+  if (revise && !listed) throw new Error("The article to revise is not in the blog listing");
+  if (listed && !revise) {
     await writeFile(join(out, "manifest.json"), JSON.stringify({ site: site.repository, date, head, branchId, existing: true }));
     console.log("Article already present for " + date);
     return;
   }
   const config = writerConfig();
-  const priorTitles = existingArticles(index, site);
+  const original = revise ? await file(postPath(date)) : "";
+  const previousTitle = original.match(/<h1>([^<]+)<\/h1>/)?.[1]
+    ?.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+  if (revise && !previousTitle) throw new Error("Could not read the published article title");
+  const priorTitles = existingArticles(index, site).filter(title => title !== previousTitle);
   const sources = await checkLinks(site.sources);
   if (Object.keys(sources).length < 2) throw new Error("Not enough source pages respond");
   const input = {
     audience: site.audience,
     testQuestion: process.env.GITHUB_EVENT_NAME === "schedule" ? undefined : site.testTopic,
     sourceNotes: sources,
-    priorTitles
+    priorTitles,
+    revisionTitle: previousTitle
   };
-  const article = await askWriter(config, writeTask, input);
-  validateArticle(article, sources, priorTitles);
-  const audit = await askWriter(config, editTask, { ...input, article });
-  if (audit?.approved !== true || !Array.isArray(audit.problems) || audit.problems.length) {
-    throw new Error("The factual audit rejected the draft. Publication is blocked");
+  let article;
+  let words;
+  let feedback;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    article = await askWriter(config, writeTask, { ...input, feedback });
+    if (article?.insufficientEvidence) throw new Error("Available sources cannot support an article of this depth");
+    if (previousTitle && article) article.title = previousTitle;
+    try {
+      words = validateArticle(article, sources, priorTitles);
+    } catch (error) {
+      if (attempt === 1) throw error;
+      feedback = [error.message];
+      continue;
+    }
+    const audit = await askWriter(config, editTask, { ...input, article });
+    if (audit?.approved === true && Array.isArray(audit.problems) && !audit.problems.length) break;
+    if (attempt === 1) throw new Error("The factual audit rejected the draft. Publication is blocked");
+    feedback = Array.isArray(audit?.problems) ? audit.problems.slice(0, 6) : ["Use only statements supported by the sources."];
   }
-  const files = buildPages(site, { index, sitemap }, date, article, sources);
+  const files = buildPages(site, { index, sitemap, template }, date, article, sources, { revise, words });
   for (const [path, contents] of Object.entries(files)) await writeFile(join(out, path), contents);
-  await writeFile(join(out, "manifest.json"), JSON.stringify({ site: site.repository, date, head, branchId }));
-  console.log("Draft passed both checks. Preview: " + join(out, postPath(date)));
+  await writeFile(join(out, "manifest.json"), JSON.stringify({ site: site.repository, date, head, branchId, revise, words }));
+  console.log("Draft passed both checks. " + words + " words. Preview: " + join(out, postPath(date)));
 }
 
 async function commitArticle(site, date, out) {
@@ -230,7 +252,7 @@ async function commitArticle(site, date, out) {
         query: "mutation CommitBlog($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
         variables: { input: {
           branch: { id: manifest.branchId },
-          message: { headline: "Publish technical blog for " + date },
+          message: { headline: (manifest.revise ? "Revise" : "Publish") + " technical blog for " + date },
           fileChanges: { additions },
           expectedHeadOid: manifest.head
         } }
@@ -272,14 +294,14 @@ async function verifyPublication(site, date) {
 
 export async function main(args = process.argv.slice(2)) {
   const { positionals: [command], values } = parseArgs({ args, allowPositionals: true, options: {
-    site: { type: "string" }, date: { type: "string" }, out: { type: "string", default: "blog-preview" }
+    site: { type: "string" }, date: { type: "string" }, out: { type: "string", default: "blog-preview" }, revise: { type: "boolean" }
   } });
   if (!Object.hasOwn(sites, values.site) || !["draft", "commit", "verify"].includes(command)) {
     throw new Error("Usage: node automation/blog/run.mjs draft|commit|verify --site chinakomal|kingvanlaser [--date YYYY-MM-DD] [--out path]");
   }
   const site = sites[values.site];
   const date = await businessDate(values.date);
-  if (command === "draft") await generate(site, date, values.out);
+  if (command === "draft") await generate(site, date, values.out, values.revise === true);
   else if (command === "commit") await commitArticle(site, date, values.out);
   else await verifyPublication(site, date);
 }
