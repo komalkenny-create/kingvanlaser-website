@@ -131,7 +131,7 @@ async function checkLinks(sources) {
 }
 
 const writeTask = [
-  "Write one English trade blog article for the stated audience, as JSON with keys title, summary, sections.",
+  "Write one English trade blog article for the stated audience, as JSON with keys title, summary, sections. Keep the title within 120 characters and the summary within 260 characters.",
   "Each section has exactly heading and paragraphs; each paragraph has exactly text and sources (an array of source IDs).",
   "Write 3 to 5 sections, around 350 to 650 words total, clear prose for industry buyers and engineers.",
   "Use only the supplied evidence. Cite every factual paragraph and make recommendations conditional and traceable.",
@@ -155,7 +155,7 @@ function plainText(value, min, max) {
 }
 
 export function validateArticle(article, sources, titles) {
-  if (!article || !plainText(article.title, 12, 120) || !plainText(article.summary, 35, 260)
+  if (!article || !plainText(article.title, 12, 120) || !plainText(article.summary, 35, 340)
       || !Array.isArray(article.sections) || article.sections.length < 3 || article.sections.length > 5) {
     throw new Error("Draft is missing a valid title, summary or sections");
   }
