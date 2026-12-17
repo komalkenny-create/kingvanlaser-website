@@ -63,16 +63,19 @@ function articlePage(site, template, url, date, title, summary, article, sources
   const scripts = template.match(/<script\s+src="(?:nav|main|script)\.js"[^>]*><\/script>/g)?.join("\n") ?? "";
   const used = [...new Set(article.sections.flatMap(section => section.paragraphs.flatMap(paragraph => paragraph.sources)))];
   const href = id => escapeText(sources[id].url);
-  const body = article.sections.map(section => [
-    "<h2>" + escapeText(section.heading) + "</h2>",
-    ...section.paragraphs.map(paragraph => {
+  const body = article.sections.map((section, index) => {
+    const checklist = index === article.sections.length - 1 && section.paragraphs.every(p => p.text.endsWith("?"));
+    const tag = checklist ? "li" : "p";
+    const lines = section.paragraphs.map(paragraph => {
       const references = [...new Set(paragraph.sources)].map(id => {
         const number = used.indexOf(id) + 1;
         return '<a href="' + href(id) + '" aria-label="Source ' + number + '">[' + number + ']</a>';
       }).join(" ");
-      return "<p>" + escapeText(paragraph.text) + " " + references + "</p>";
-    })
-  ].join("\n")).join("\n");
+      return "<" + tag + ">" + escapeText(paragraph.text) + " " + references + "</" + tag + ">";
+    }).join("\n");
+    const heading = "<h2>" + escapeText(section.heading) + "</h2>\n";
+    return heading + (checklist ? "<ul>\n" + lines + "\n</ul>" : lines);
+  }).join("\n");
   const references = used.map(id => '<li><a href="' + href(id) + '">' + escapeText(sources[id].title) + '</a></li>').join("\n");
   const kingvan = site.name === "KINGVAN";
   const label = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(date));

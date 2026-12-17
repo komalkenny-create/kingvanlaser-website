@@ -134,12 +134,14 @@ async function checkLinks(sources) {
 const writeTask = [
   "Write one clear English buying guide for a first-time equipment buyer, as JSON with keys title, summary, sections.",
   "Build the whole article around one specific buyer question related to primaryKeyword. Use suggestedQuestion as a starting point. If covered before, answer a new, narrower question supported by the notes.",
-  "Use primaryKeyword verbatim once in the title and once in the opening summary, ignoring case. Use natural wording thereafter. Do not repeat keywords in every heading. Never discuss SEO.",
+  "Use primaryKeyword verbatim once in a grammatical title, ignoring case. If the phrase ends in a noun, avoid stacking more nouns after it. The summary should state the answer naturally, using a synonym if helpful. Do not repeat keywords in every heading. Never discuss SEO.",
   "Write a specific, concise title (prefer 45-65 characters, maximum 80) and a 95-160 character summary that immediately answers the question in plain English. Avoid generic introductions.",
   "Each section has exactly heading and paragraphs; each paragraph has exactly text and sources (an array of source IDs).",
-  "Write 5 or 6 short sections totaling 1,000-1,300 words in paragraph text. Aim for 18 paragraphs of about 63 words each, 3-4 paragraphs per section, maximum 90 words per paragraph.",
+  "Write 6 short sections totaling 1,000-1,300 words in paragraph text. For the first 5 sections aim for 3-4 paragraphs of about 60-70 words each, maximum 90 words per paragraph.",
   "Use helpful short headings, everyday words, active voice and one idea per paragraph. Average 15-19 words per sentence. Explain necessary jargon and spell out unfamiliar abbreviations at first use.",
-  "Start with the practical decision. Include one clearly hypothetical example. Finish with specific questions a buyer can ask a supplier. Cut filler, repeated conclusions and marketing claims.",
+  "Start with a practical answer in the first sentence. Use a single worked hypothetical example to show the choice early. Give each later section one distinct job such as explaining a term, reading a specification or identifying a trade-off.",
+  "Use each example, caveat and definition once. Do not paraphrase the same advice in adjacent paragraphs or restate earlier sections. Speak directly to the reader. Refer to publishers by name. Never mention supplied material, evidence notes or the writing process.",
+  "The last section is a checklist. Write 3 or 4 short paragraphs, each a single concrete question to send to a supplier, ending in a question mark. No recap or concluding paragraph.",
   "Use only the supplied evidence. Cite every factual paragraph and make recommendations conditional and traceable.",
   "The title, summary and headings must also be supported. Use at least two independent publishers. Different pages or subdomains of one organization count as one publisher.",
   "Choose a materially different reader question from all prior titles. For a revision keep the original title and question; the keyword and new title rules then do not apply.",
@@ -150,7 +152,7 @@ const writeTask = [
 const editTask = [
   "Audit an English trade blog as a factual editor. Use only the supplied evidence notes and source IDs.",
   "Check every substantive claim in every element, including title, summary and headings.",
-  "Check the article answers a single question about primaryKeyword in plain language, explains unfamiliar terms and avoids keyword stuffing. A concise summary may paraphrase cited paragraphs.",
+  "Check the article answers a single question about primaryKeyword in plain language, has an idiomatic title, explains unfamiliar terms and avoids keyword stuffing. Flag repeated examples, redundant paragraphs and internal drafting language. A concise summary or closing question may refer back to cited paragraphs.",
   "A paragraph must be directly supported by its own source IDs or explicitly be a qualified inference warranted by those facts.",
   "Reject unsupported extrapolations, numbers, compliance claims, unsafe instructions and a materially duplicated reader question in priorTitles. For a revision, keeping the revision title and topic is intentional.",
   "Respond {\"approved\":true,\"problems\":[]} only if every check passes, otherwise approved false with a nonempty problems array."
@@ -168,10 +170,8 @@ export function validateArticle(article, sources, titles, keyword) {
   }
   const normalize = value => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   if (titles.some(title => normalize(title) === normalize(article.title))) throw new Error("Draft repeats an existing title");
-  if (keyword) {
-    for (const field of [article.title, article.summary]) {
-      if (normalize(field).split(normalize(keyword)).length !== 2) throw new Error("Include the exact primary keyword once each in the title and summary");
-    }
+  if (keyword && normalize(article.title).split(normalize(keyword)).length !== 2) {
+    throw new Error("Include the primary keyword once in a natural title");
   }
 
   const cited = new Set();
@@ -188,6 +188,9 @@ export function validateArticle(article, sources, titles, keyword) {
         throw new Error("Draft has an invalid or uncited paragraph");
       }
       const count = paragraph.text.split(/\s+/).length;
+      if (/\b(?:supplied (?:evidence|notes|pages|sources|material)|source notes|primaryKeyword)\b/i.test(paragraph.text)) {
+        throw new Error("Address the reader directly. Remove references to supplied evidence or source notes.");
+      }
       if (count > 95) throw new Error("Split long paragraphs. Stay under 90 words per paragraph.");
       words += count;
       sentences += paragraph.text.split(/[.!?]+(?:\s+|$)/).filter(Boolean).length;
@@ -196,7 +199,7 @@ export function validateArticle(article, sources, titles, keyword) {
     }
   }
   if (publishersFor([...cited].map(id => sources[id])).size < 2) throw new Error("Draft needs two independent publishers");
-  if (words < 1000 || words > 1300) throw new Error("Draft is " + words + " words. Aim for 18 paragraphs of 63 words, 1000–1300 total.");
+  if (words < 1000 || words > 1300) throw new Error("Draft is " + words + " words. Aim for 17 paragraphs of 63 words plus three brief closing questions, 1000–1300 total.");
   if (words > sentences * 22) throw new Error("Split long sentences. Keep the average under 22 words.");
   if (mentions > 12) throw new Error("Reduce exact keyword repetition in the body. Use natural alternatives.");
   return words;
@@ -221,6 +224,7 @@ async function generate(site, date, out, revise) {
   const available = await checkLinks(site.sources);
   const selection = revise ? null : await selectKeywords(site, available, index, priorTitles, date);
   const sources = selection?.topic.notes ?? available;
+  console.log("Available sources for this topic: " + Object.keys(sources).join(", "));
   if (publishersFor(sources).size < 2) throw new Error("Not enough independent source pages respond");
   const input = {
     audience: site.audience,
@@ -233,20 +237,21 @@ async function generate(site, date, out, revise) {
   let article;
   let words;
   let feedback;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const attempts = 3;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     article = await askWriter(config, writeTask, { ...input, feedback });
     if (article?.insufficientEvidence) throw new Error("Available sources cannot support an article of this depth");
     if (previousTitle && article) article.title = previousTitle;
     try {
       words = validateArticle(article, sources, priorTitles, selection?.keyword);
     } catch (error) {
-      if (attempt === 1) throw error;
+      if (attempt === attempts) throw error;
       feedback = [error.message];
       continue;
     }
     const audit = await askWriter(config, editTask, { ...input, article });
     if (audit?.approved === true && Array.isArray(audit.problems) && !audit.problems.length) break;
-    if (attempt === 1) throw new Error("The factual audit rejected the draft. Publication is blocked");
+    if (attempt === attempts) throw new Error("The factual audit rejected the draft. Publication is blocked");
     feedback = Array.isArray(audit?.problems) ? audit.problems.slice(0, 6) : ["Use only statements supported by the sources."];
   }
   const previousCard = revise ? [...index.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)]
