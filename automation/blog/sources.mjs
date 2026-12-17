@@ -7,6 +7,18 @@ export const sites = {
     templatePath: "blog-marking-enclosure-fume-extraction-thermal-strips.html",
     indexMarker: '<div class="blog-full-grid">',
     audience: "English-speaking thermal break strip manufacturers evaluating laser marking and traceability",
+    covers: {
+      singleSide: [
+        { path: "gallery3.png", alt: "KINGVAN laser marking station with a feed bed and operator display", landscape: true },
+        { path: "product1.png", alt: "Single-sided KINGVAN laser marking machine for insulation strips" },
+        { path: "gallery2.png", alt: "Three KINGVAN strip marking machines with feed rollers and control screens", landscape: true }
+      ],
+      doubleSide: [
+        { path: "product3.png", alt: "Double-sided KINGVAN laser marking machine with single-traction feeding" },
+        { path: "product4.png", alt: "Double-sided KINGVAN strip marking machine with dual traction" }
+      ],
+      default: { path: "gallery5.png", alt: "Rows of laser marking machines in the KINGVAN workshop", landscape: true }
+    },
     topics: [
       {
         keywords: ["laser marking on plastic", "plastic laser marking", "laser marking contrast"],
@@ -112,6 +124,22 @@ export const sites = {
     templatePath: "blog-shed-line-suction-pump-placement-solids-control.html",
     indexMarker: '<div class="blog-grid" id="blogGrid">',
     audience: "English-speaking drilling equipment buyers and solids control teams",
+    covers: {
+      shaker: [
+        { path: "images/products/shale-shaker-new-01.png", alt: "Shale shaker with a vibrating screen deck and two motors" }
+      ],
+      cleaner: [
+        { path: "images/products/mud-cleaner-01.png", alt: "Drilling mud cleaner with hydrocyclones mounted above a shaker deck" }
+      ],
+      desilter: [
+        { path: "images/products/desilter.png", alt: "Desilter with a bank of hydrocyclones above a vibrating screen" }
+      ],
+      komal: [
+        { path: "images/products/solids-control-product-13.png", alt: "Motor and centrifugal pump mounted on a shared base for drilling fluid service" },
+        { path: "images/products/solids-control-product-15.png", alt: "Centrifugal pump with its drive motor mounted above the pump casing" }
+      ],
+      default: { path: "images/products/solids-control-system-site-02.png", alt: "Drilling rig with a row of solids control equipment on site", landscape: true }
+    },
     topics: [
       {
         keywords: ["shale shaker", "shale shaker screens", "drilling fluid solids control"],

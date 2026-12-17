@@ -24,8 +24,21 @@ export function existingArticles(index, site) {
     .filter(Boolean).slice(0, 80);
 }
 
-function articleCard(site, path, title, summary, date, minutes, image, keyword) {
+function coverImage(cover, thumbnail) {
+  const style = [
+    "display:block", "width:100%", "box-sizing:border-box", "background:#f5f7fa",
+    thumbnail ? "height:200px" : "height:auto;max-height:400px;border-radius:8px;margin:0 0 1.5rem",
+    cover.landscape && thumbnail ? "object-fit:cover" : "object-fit:contain",
+    cover.landscape ? "" : "padding:16px"
+  ].filter(Boolean).join(";");
+  return '<img class="blog-cover" src="' + escapeText(cover.url) + '" alt="' + escapeText(cover.alt)
+    + '" width="' + cover.width + '" height="' + cover.height + '" style="' + style + '" '
+    + (thumbnail ? 'loading="lazy"' : 'fetchpriority="high"') + '>';
+}
+
+function articleCard(site, path, title, summary, date, minutes, cover, keyword) {
   const tag = keyword ? ' data-blog-keyword="' + escapeText(keyword) + '"' : "";
+  const image = '  <a href="' + path + '" aria-label="' + title + '">' + coverImage(cover, true) + '</a>';
   const label = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(date));
   if (site.name === "KINGVAN") {
     return [
@@ -42,6 +55,7 @@ function articleCard(site, path, title, summary, date, minutes, image, keyword) 
   }
   return [
     '<article class="blog-card" data-category="technical"' + tag + '>',
+    image,
     '  <div class="card-header">',
     '    <span class="card-category technical">Technical</span>',
     '    <h3 class="card-title"><a href="' + path + '">' + title + '</a></h3>',
@@ -55,7 +69,7 @@ function articleCard(site, path, title, summary, date, minutes, image, keyword) 
   ].join("\n");
 }
 
-function articlePage(site, template, url, date, title, summary, article, sources, minutes, product) {
+function articlePage(site, template, url, date, title, summary, article, sources, minutes, product, cover) {
   const navigation = exactlyOne(template, /<nav\b[^>]*>[\s\S]*?<\/nav>/g, "primary navigation");
   const footer = exactlyOne(template, /<footer\b[^>]*>[\s\S]*?<\/footer>/g, "footer");
   const styles = template.match(/<link\b[^>]*(?:rel="stylesheet"|fonts\.googleapis\.com|rel="icon")[^>]*>|<style>[\s\S]*?<\/style>/g)?.join("\n") ?? "";
@@ -88,12 +102,12 @@ function articlePage(site, template, url, date, title, summary, article, sources
     + '">Contact Us →</a></div>';
   const related = product ? '<p>Related equipment &middot; <a href="' + href(product) + '">'
     + escapeText(sources[product].title) + '</a></p>' : "";
-  const contents = '<div class="article-content"><p>' + summary + '</p>\n' + body
+  const contents = '<div class="article-content"><p>' + summary + '</p>\n' + coverImage(cover, false) + '\n' + body
     + '\n' + related + '\n<h2>Sources</h2><ol>' + references + '</ol>\n' + contact + '</div>';
   const organization = { "@type": "Organization", name: site.name, url: site.url };
   const structured = JSON.stringify({
     "@context": "https://schema.org", "@type": "BlogPosting",
-    headline: article.title, description: article.summary, mainEntityOfPage: url,
+    headline: article.title, description: article.summary, mainEntityOfPage: url, image: cover.url,
     datePublished: date, inLanguage: "en", author: organization, publisher: organization
   }).replaceAll("<", "\\u003c");
   const layout = kingvan
@@ -109,6 +123,13 @@ function articlePage(site, template, url, date, title, summary, article, sources
     '<meta property="og:title" content="' + title + '">',
     '<meta property="og:description" content="' + summary + '">',
     '<meta property="og:url" content="' + url + '">',
+    '<meta property="og:image" content="' + escapeText(cover.url) + '">',
+    '<meta property="og:image:alt" content="' + escapeText(cover.alt) + '">',
+    '<meta property="og:image:width" content="' + cover.width + '">',
+    '<meta property="og:image:height" content="' + cover.height + '">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:image" content="' + escapeText(cover.url) + '">',
+    '<meta name="twitter:image:alt" content="' + escapeText(cover.alt) + '">',
     '<meta property="article:published_time" content="' + date + '">',
     '<link rel="canonical" href="' + url + '">',
     '<script type="application/ld+json">' + structured + '</script>', styles,
@@ -116,7 +137,7 @@ function articlePage(site, template, url, date, title, summary, article, sources
   ].join("\n");
 }
 
-export function buildPages(site, { index, sitemap, template }, date, article, sources, { revise, words, keyword, product }) {
+export function buildPages(site, { index, sitemap, template }, date, article, sources, { revise, words, keyword, product, cover }) {
   if (index.split(site.indexMarker).length !== 2) throw new Error("Blog listing layout has changed");
   if (sitemap.split("</urlset>").length !== 2) throw new Error("Sitemap layout has changed");
   const path = postPath(date);
@@ -132,9 +153,7 @@ export function buildPages(site, { index, sitemap, template }, date, article, so
   const newline = index.includes("\r\n") ? "\r\n" : "\n";
   const indent = site.name === "KINGVAN" ? "                " : "            ";
   const minutes = Math.ceil(words / 220);
-  const image = site.name === "KINGVAN" ? index.match(/<div class="blog-full-image">\s*<svg\b[\s\S]*?<\/svg>\s*<\/div>/)?.[0] : "";
-  if (site.name === "KINGVAN" && !image) throw new Error("The existing blog card graphic is missing");
-  const card = articleCard(site, path, title, summary, date, minutes, image?.replace(/\s*\r?\n\s*/g, " "), keyword)
+  const card = articleCard(site, path, title, summary, date, minutes, cover, keyword)
     .split("\n").map(line => indent + line).join(newline);
   const sitemapNewline = sitemap.includes("\r\n") ? "\r\n" : "\n";
   const entry = "  <url><loc>" + url + "</loc><lastmod>" + date + "</lastmod></url>" + sitemapNewline;
@@ -146,7 +165,7 @@ export function buildPages(site, { index, sitemap, template }, date, article, so
     updatedIndex = index.replace(matches[0][0], () => card.trimStart());
   }
   return {
-    [path]: articlePage(site, template, url, date, title, summary, article, sources, minutes, product),
+    [path]: articlePage(site, template, url, date, title, summary, article, sources, minutes, product, cover),
     "blog.html": updatedIndex,
     "sitemap.xml": revise ? sitemap : sitemap.replace("</urlset>", () => entry + "</urlset>")
   };

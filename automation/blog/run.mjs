@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { sites } from "./sources.mjs";
 import { buildPages, existingArticles, postPath } from "./pages.mjs";
 import { publishersFor, selectKeywords } from "./keywords.mjs";
+import { selectCover, verifyCover } from "./covers.mjs";
 
 const github = "https://api.github.com";
 const githubHeaders = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
@@ -263,7 +264,9 @@ async function generate(site, date, out, revise) {
     .find(match => match[0].includes('href="' + postPath(date) + '"'))?.[0] : undefined;
   const keyword = selection?.keyword ?? previousCard?.match(/data-blog-keyword="([^"]+)"/)?.[1];
   const product = selection?.topic.product ?? site.topics.find(topic => topic.keywords.includes(keyword) && sources[topic.product])?.product;
-  const files = buildPages(site, { index, sitemap, template }, date, article, sources, { revise, words, keyword, product });
+  const cover = await selectCover(site, product, index, previousCard);
+  console.log("Blog cover: " + cover.url);
+  const files = buildPages(site, { index, sitemap, template }, date, article, sources, { revise, words, keyword, product, cover });
   for (const [path, contents] of Object.entries(files)) await writeFile(join(out, path), contents);
   await writeFile(join(out, "manifest.json"), JSON.stringify({ site: site.repository, date, head, branchId, revise, words, keyword, searchMatches: selection?.origin }));
   console.log("Draft passed both checks. " + words + " words. Preview: " + join(out, postPath(date)));
@@ -317,7 +320,9 @@ async function verifyPublication(site, date) {
         const response = await fetch(url + cacheKey, { signal: AbortSignal.timeout(12_000) });
         return response.ok ? response.text() : "";
       }));
-      if (article.includes('content="' + articleUrl + '"') && listing.includes('href="' + path + '"')) {
+      const card = [...listing.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)]
+        .find(match => match[0].includes('href="' + path + '"'))?.[0];
+      if (article.includes('content="' + articleUrl + '"') && card && await verifyCover(site, article, card)) {
         console.log("Published and linked at " + articleUrl);
         return;
       }
