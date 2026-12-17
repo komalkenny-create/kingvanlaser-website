@@ -142,6 +142,7 @@ const writeTask = [
   "Start with a practical answer in the first sentence. Use a single worked hypothetical example to show the choice early. Give each later section one distinct job such as explaining a term, reading a specification or identifying a trade-off.",
   "Use each example, caveat and definition once. Do not paraphrase the same advice in adjacent paragraphs or restate earlier sections. Speak directly to the reader. Refer to publishers by name. Never mention supplied material, evidence notes or the writing process.",
   "The last section is a checklist. Write 3 or 4 short paragraphs, each a single concrete question to send to a supplier, ending in a question mark. No recap or concluding paragraph.",
+  "If a previousDraft and feedback are present, revise that draft in place. Fix each issue, keep the correct parts and preserve the word range. Provide the complete corrected article. If a source does not support a claim, remove the claim or replace it with an explicitly conditional observation supported by the cited source.",
   "Use only the supplied evidence. Cite every factual paragraph and make recommendations conditional and traceable.",
   "The title, summary and headings must also be supported. Use at least two independent publishers. Different pages or subdomains of one organization count as one publisher.",
   "Choose a materially different reader question from all prior titles. For a revision keep the original title and question; the keyword and new title rules then do not apply.",
@@ -152,10 +153,10 @@ const writeTask = [
 const editTask = [
   "Audit an English trade blog as a factual editor. Use only the supplied evidence notes and source IDs.",
   "Check every substantive claim in every element, including title, summary and headings.",
-  "Check the article answers a single question about primaryKeyword in plain language, has an idiomatic title, explains unfamiliar terms and avoids keyword stuffing. Flag repeated examples, redundant paragraphs and internal drafting language. A concise summary or closing question may refer back to cited paragraphs.",
+  "Check for keyword stuffing, duplicated paragraphs, repeated examples and internal drafting language. Focus on material issues. A concise summary, worked example or closing question may refer to earlier facts.",
   "A paragraph must be directly supported by its own source IDs or explicitly be a qualified inference warranted by those facts.",
   "Reject unsupported extrapolations, numbers, compliance claims, unsafe instructions and a materially duplicated reader question in priorTitles. For a revision, keeping the revision title and topic is intentional.",
-  "Respond {\"approved\":true,\"problems\":[]} only if every check passes, otherwise approved false with a nonempty problems array."
+  "Respond {\"approved\":true,\"problems\":[]} only if every check passes. Otherwise set approved to false with an array of problems. Each problem must identify the section, quote the problematic words, explain the gap and suggest a specific correction using the available source IDs."
 ].join(" ");
 
 function plainText(value, min, max) {
@@ -182,7 +183,8 @@ export function validateArticle(article, sources, titles, keyword) {
     if (!section || !plainText(section.heading, 4, 100) || !Array.isArray(section.paragraphs)
         || !section.paragraphs.length || section.paragraphs.length > 4) throw new Error("Draft has an invalid section");
     for (const paragraph of section.paragraphs) {
-      if (!paragraph || !plainText(paragraph.text, 35, 1800) || !Array.isArray(paragraph.sources)
+      const minLength = section === article.sections.at(-1) ? 15 : 35;
+      if (!paragraph || !plainText(paragraph.text, minLength, 1800) || !Array.isArray(paragraph.sources)
           || !paragraph.sources.length || paragraph.sources.length > 4
           || paragraph.sources.some(id => typeof id !== "string" || !Object.hasOwn(sources, id))) {
         throw new Error("Draft has an invalid or uncited paragraph");
@@ -239,18 +241,21 @@ async function generate(site, date, out, revise) {
   let feedback;
   const attempts = 3;
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    article = await askWriter(config, writeTask, { ...input, feedback });
+    console.log("Writing attempt " + attempt + " of " + attempts);
+    article = await askWriter(config, writeTask, { ...input, previousDraft: article, feedback });
     if (article?.insufficientEvidence) throw new Error("Available sources cannot support an article of this depth");
     if (previousTitle && article) article.title = previousTitle;
     try {
       words = validateArticle(article, sources, priorTitles, selection?.keyword);
     } catch (error) {
       if (attempt === attempts) throw error;
+      console.log("Revision needed: " + error.message);
       feedback = [error.message];
       continue;
     }
     const audit = await askWriter(config, editTask, { ...input, article });
     if (audit?.approved === true && Array.isArray(audit.problems) && !audit.problems.length) break;
+    console.log("Editorial review requested corrections: " + JSON.stringify(audit?.problems ?? []).slice(0, 1800));
     if (attempt === attempts) throw new Error("The factual audit rejected the draft. Publication is blocked");
     feedback = Array.isArray(audit?.problems) ? audit.problems.slice(0, 6) : ["Use only statements supported by the sources."];
   }

@@ -11,7 +11,7 @@ export const sites = {
       {
         keywords: ["laser marking on plastic", "plastic laser marking", "laser marking contrast"],
         question: "Which marking method could make an identification mark easier to read on a dark strip?",
-        product: "singleSide", sources: ["trumpf", "keyence", "avient"]
+        product: "singleSide", sources: ["trumpf", "keyence", "avient", "datalogic"]
       },
       {
         keywords: ["laser marking machine", "double sided laser marking", "thermal break strip marking"],
@@ -21,7 +21,7 @@ export const sites = {
       {
         keywords: ["laser marking additives", "laser marking plastics", "laser marking samples"],
         question: "What sample evidence should a buyer ask for before specifying a laser-sensitive additive?",
-        product: "singleSide", sources: ["avient", "trumpf", "keyence"]
+        product: "singleSide", sources: ["avient", "trumpf", "keyence", "datalogic"]
       },
       {
         keywords: ["GS1 DataMatrix verification", "direct part marking", "DataMatrix quality"],
@@ -49,6 +49,15 @@ export const sites = {
         title: "KINGVAN — Double-side, single-traction laser marking machine",
         url: "https://kingvanlaser.com/product-3.html",
         facts: ["This model uses single-traction feeding and can mark both sides in one pass with matching codes or different information. This does not establish compatibility with any particular barcode standard."]
+      },
+      datalogic: {
+        title: "Datalogic — Laser Marking Systems Reference Guide, pp. 12–13",
+        url: "https://cdn.datalogic.com/upload/res/literature/ReferenceGuides/RG-Laser-Marking-EN.pdf",
+        facts: [
+          "Foaming can produce a bright mark on a darker thermoplastic. The laser melts a small area and gas bubbles expand the material. Datalogic notes that the resulting mark is often raised and can be vulnerable to scratching.",
+          "Laser-sensitive additives can improve edge definition and contrast, including for machine-readable codes. Suitability needs evaluation on the particular compound.",
+          "Carbonization of certain pigments or additives is one route to a contrasting dark mark on a light thermoplastic. Do not assume the same result on a dark strip."
+        ]
       },
       trumpf: {
         title: "TRUMPF — Laser marking of plastics",
@@ -122,12 +131,12 @@ export const sites = {
       {
         keywords: ["centrifugal pump curve", "pump head and flow", "pump performance curve"],
         question: "How can a buyer tell whether a quoted pump head and flow apply at the same point?",
-        product: "komal", sources: ["doe", "ksbCurves", "ksbSystem", "ksbOperating", "ksbHead"]
+        product: "komal", sources: ["doe", "ksbCurves", "ksbSystem", "ksbOperating", "ksbHead", "hydraulicInstitute"]
       },
       {
         keywords: ["pump efficiency", "centrifugal pump power", "pump suction head"],
         question: "Which values should a buyer compare at one flow when reading two pump offers?",
-        product: "komal", sources: ["ksbCurves", "doe", "ksbSystem", "ksbEfficiency", "ksbHead"]
+        product: "komal", sources: ["ksbCurves", "doe", "ksbSystem", "ksbEfficiency", "ksbHead", "hydraulicInstitute"]
       }
     ],
     sources: {
@@ -168,6 +177,14 @@ export const sites = {
         title: "SLB Energy Glossary — Desilter",
         url: "https://glossary.slb.com/en/terms/d/desilter",
         facts: ["A desilter typically uses more, smaller cones than a desander to remove smaller drilled solids. The desilter sits downstream of the desander in the surface mud system."]
+      },
+      hydraulicInstitute: {
+        title: "Hydraulic Institute — Pump principles and suction conditions",
+        url: "https://datatool.pumps.org/pump-fundamentals/pump-principles",
+        facts: [
+          "Net positive suction head (NPSH) describes how much head is present above the fluid's vapor pressure head at suction. If local pressure falls below vapor pressure, bubbles can form. This is called cavitation.",
+          "Available NPSH comes from site conditions. The pump's required NPSH helps the user evaluate how much is needed. Appropriate margin matters. Meeting a single published required value cannot guarantee freedom from cavitation."
+        ]
       },
       ksbHead: {
         title: "KSB — Pump and system head",
