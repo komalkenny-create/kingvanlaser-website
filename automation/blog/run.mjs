@@ -5,6 +5,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { sites } from "./sources.mjs";
 import { buildPages, existingArticles, postPath } from "./pages.mjs";
+import { publishersFor, selectKeywords } from "./keywords.mjs";
 
 const github = "https://api.github.com";
 const githubHeaders = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
@@ -131,12 +132,17 @@ async function checkLinks(sources) {
 }
 
 const writeTask = [
-  "Write one English trade blog article for the stated audience, as JSON with keys title, summary, sections. Keep the title within 120 characters and the summary within 260 characters.",
+  "Write one clear English buying guide for a first-time equipment buyer, as JSON with keys title, summary, sections.",
+  "Build the whole article around one specific buyer question related to primaryKeyword. Use suggestedQuestion as a starting point. If covered before, answer a new, narrower question supported by the notes.",
+  "Use primaryKeyword verbatim once in the title and once in the opening summary, ignoring case. Use natural wording thereafter. Do not repeat keywords in every heading. Never discuss SEO.",
+  "Write a specific, concise title (prefer 45-65 characters, maximum 80) and a 95-160 character summary that immediately answers the question in plain English. Avoid generic introductions.",
   "Each section has exactly heading and paragraphs; each paragraph has exactly text and sources (an array of source IDs).",
-  "Write 6 to 8 sections totaling 1,200 to 1,600 English words in paragraph text. Plan 16 to 20 paragraphs of 70 to 95 words. Define important terms, add one clearly hypothetical qualitative comparison, and close with concrete checks grounded in the sources. Avoid repetition.",
+  "Write 5 or 6 short sections totaling 1,000-1,300 words in paragraph text. Aim for 18 paragraphs of about 63 words each, 3-4 paragraphs per section, maximum 90 words per paragraph.",
+  "Use helpful short headings, everyday words, active voice and one idea per paragraph. Average 15-19 words per sentence. Explain necessary jargon and spell out unfamiliar abbreviations at first use.",
+  "Start with the practical decision. Include one clearly hypothetical example. Finish with specific questions a buyer can ask a supplier. Cut filler, repeated conclusions and marketing claims.",
   "Use only the supplied evidence. Cite every factual paragraph and make recommendations conditional and traceable.",
-  "The title, summary and headings must also be supported. Use at least two independent publishers.",
-  "Choose a materially different reader question from all prior titles. Use the test question when supplied. For a revision, retain the specified title and question, and expand them using the evidence.",
+  "The title, summary and headings must also be supported. Use at least two independent publishers. Different pages or subdomains of one organization count as one publisher.",
+  "Choose a materially different reader question from all prior titles. For a revision keep the original title and question; the keyword and new title rules then do not apply.",
   "Use plain prose, no HTML, manual links, made-up numbers, compliance claims, guarantees, or hazardous operating instructions.",
   "If the evidence cannot support a distinct article, return {\"insufficientEvidence\":true}."
 ].join(" ");
@@ -144,6 +150,7 @@ const writeTask = [
 const editTask = [
   "Audit an English trade blog as a factual editor. Use only the supplied evidence notes and source IDs.",
   "Check every substantive claim in every element, including title, summary and headings.",
+  "Check the article answers a single question about primaryKeyword in plain language, explains unfamiliar terms and avoids keyword stuffing. A concise summary may paraphrase cited paragraphs.",
   "A paragraph must be directly supported by its own source IDs or explicitly be a qualified inference warranted by those facts.",
   "Reject unsupported extrapolations, numbers, compliance claims, unsafe instructions and a materially duplicated reader question in priorTitles. For a revision, keeping the revision title and topic is intentional.",
   "Respond {\"approved\":true,\"problems\":[]} only if every check passes, otherwise approved false with a nonempty problems array."
@@ -154,16 +161,23 @@ function plainText(value, min, max) {
     && !/[\u0000-\u001f<>]|https?:\/\/|www\./i.test(value);
 }
 
-export function validateArticle(article, sources, titles) {
-  if (!article || !plainText(article.title, 12, 120) || !plainText(article.summary, 35, 340)
-      || !Array.isArray(article.sections) || article.sections.length < 5 || article.sections.length > 8) {
-    throw new Error("Draft is missing a valid title, summary or sections");
+export function validateArticle(article, sources, titles, keyword) {
+  if (!article || !plainText(article.title, 12, keyword ? 80 : 120) || !plainText(article.summary, 60, 170)
+      || !Array.isArray(article.sections) || article.sections.length < 5 || article.sections.length > 6) {
+    throw new Error("Use a title of at most 80 characters, a 95-160 character summary and 5 or 6 sections");
   }
   const normalize = value => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   if (titles.some(title => normalize(title) === normalize(article.title))) throw new Error("Draft repeats an existing title");
+  if (keyword) {
+    for (const field of [article.title, article.summary]) {
+      if (normalize(field).split(normalize(keyword)).length !== 2) throw new Error("Include the exact primary keyword once each in the title and summary");
+    }
+  }
 
-  const publishers = new Set();
+  const cited = new Set();
   let words = 0;
+  let sentences = 0;
+  let mentions = 0;
   for (const section of article.sections) {
     if (!section || !plainText(section.heading, 4, 100) || !Array.isArray(section.paragraphs)
         || !section.paragraphs.length || section.paragraphs.length > 4) throw new Error("Draft has an invalid section");
@@ -173,12 +187,18 @@ export function validateArticle(article, sources, titles) {
           || paragraph.sources.some(id => typeof id !== "string" || !Object.hasOwn(sources, id))) {
         throw new Error("Draft has an invalid or uncited paragraph");
       }
-      words += paragraph.text.split(/\s+/).length;
-      for (const id of paragraph.sources) publishers.add(new URL(sources[id].url).hostname.replace(/^www\./, ""));
+      const count = paragraph.text.split(/\s+/).length;
+      if (count > 95) throw new Error("Split long paragraphs. Stay under 90 words per paragraph.");
+      words += count;
+      sentences += paragraph.text.split(/[.!?]+(?:\s+|$)/).filter(Boolean).length;
+      if (keyword) mentions += normalize(paragraph.text).split(normalize(keyword)).length - 1;
+      for (const id of paragraph.sources) cited.add(id);
     }
   }
-  if (publishers.size < 2) throw new Error("Draft needs two independent publishers");
-  if (words < 1200 || words > 1700) throw new Error("Draft is " + words + " words. Write 1200–1600 words and stay within 1200–1700.");
+  if (publishersFor([...cited].map(id => sources[id])).size < 2) throw new Error("Draft needs two independent publishers");
+  if (words < 1000 || words > 1300) throw new Error("Draft is " + words + " words. Aim for 18 paragraphs of 63 words, 1000–1300 total.");
+  if (words > sentences * 22) throw new Error("Split long sentences. Keep the average under 22 words.");
+  if (mentions > 12) throw new Error("Reduce exact keyword repetition in the body. Use natural alternatives.");
   return words;
 }
 
@@ -198,11 +218,14 @@ async function generate(site, date, out, revise) {
     ?.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
   if (revise && !previousTitle) throw new Error("Could not read the published article title");
   const priorTitles = existingArticles(index, site).filter(title => title !== previousTitle);
-  const sources = await checkLinks(site.sources);
-  if (Object.keys(sources).length < 2) throw new Error("Not enough source pages respond");
+  const available = await checkLinks(site.sources);
+  const selection = revise ? null : await selectKeywords(site, available, index, priorTitles, date);
+  const sources = selection?.topic.notes ?? available;
+  if (publishersFor(sources).size < 2) throw new Error("Not enough independent source pages respond");
   const input = {
     audience: site.audience,
-    testQuestion: process.env.GITHUB_EVENT_NAME === "schedule" ? undefined : site.testTopic,
+    primaryKeyword: selection?.keyword,
+    suggestedQuestion: selection?.topic.question,
     sourceNotes: sources,
     priorTitles,
     revisionTitle: previousTitle
@@ -215,7 +238,7 @@ async function generate(site, date, out, revise) {
     if (article?.insufficientEvidence) throw new Error("Available sources cannot support an article of this depth");
     if (previousTitle && article) article.title = previousTitle;
     try {
-      words = validateArticle(article, sources, priorTitles);
+      words = validateArticle(article, sources, priorTitles, selection?.keyword);
     } catch (error) {
       if (attempt === 1) throw error;
       feedback = [error.message];
@@ -226,9 +249,13 @@ async function generate(site, date, out, revise) {
     if (attempt === 1) throw new Error("The factual audit rejected the draft. Publication is blocked");
     feedback = Array.isArray(audit?.problems) ? audit.problems.slice(0, 6) : ["Use only statements supported by the sources."];
   }
-  const files = buildPages(site, { index, sitemap, template }, date, article, sources, { revise, words });
+  const previousCard = revise ? [...index.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)]
+    .find(match => match[0].includes('href="' + postPath(date) + '"'))?.[0] : undefined;
+  const keyword = selection?.keyword ?? previousCard?.match(/data-blog-keyword="([^"]+)"/)?.[1];
+  const product = selection?.topic.product ?? site.topics.find(topic => topic.keywords.includes(keyword) && sources[topic.product])?.product;
+  const files = buildPages(site, { index, sitemap, template }, date, article, sources, { revise, words, keyword, product });
   for (const [path, contents] of Object.entries(files)) await writeFile(join(out, path), contents);
-  await writeFile(join(out, "manifest.json"), JSON.stringify({ site: site.repository, date, head, branchId, revise, words }));
+  await writeFile(join(out, "manifest.json"), JSON.stringify({ site: site.repository, date, head, branchId, revise, words, keyword, searchMatches: selection?.origin }));
   console.log("Draft passed both checks. " + words + " words. Preview: " + join(out, postPath(date)));
 }
 

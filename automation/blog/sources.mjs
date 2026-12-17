@@ -7,13 +7,55 @@ export const sites = {
     templatePath: "blog-marking-enclosure-fume-extraction-thermal-strips.html",
     indexMarker: '<div class="blog-full-grid">',
     audience: "English-speaking thermal break strip manufacturers evaluating laser marking and traceability",
-    testTopic: "Assessing the effect of a resin or colorant change on laser marking",
+    topics: [
+      {
+        keywords: ["laser marking on plastic", "plastic laser marking", "laser marking contrast"],
+        question: "Which marking method could make an identification mark easier to read on a dark strip?",
+        product: "singleSide", sources: ["trumpf", "keyence", "avient"]
+      },
+      {
+        keywords: ["laser marking machine", "double sided laser marking", "thermal break strip marking"],
+        question: "When would a strip buyer need a different code on each face? Separate the choice of sides from the choice of traction.",
+        product: "doubleSide", sources: ["singleSide", "doubleTraction", "trumpf", "keyence"]
+      },
+      {
+        keywords: ["laser marking additives", "laser marking plastics", "laser marking samples"],
+        question: "What sample evidence should a buyer ask for before specifying a laser-sensitive additive?",
+        product: "singleSide", sources: ["avient", "trumpf", "keyence"]
+      },
+      {
+        keywords: ["GS1 DataMatrix verification", "direct part marking", "DataMatrix quality"],
+        question: "If a customer specifies GS1 DataMatrix, what should the strip buyer look for in a verification report?",
+        product: "doubleSide", sources: ["gs1", "gs1Readiness", "trumpf"]
+      },
+      {
+        keywords: ["UV laser marking", "fiber laser marking", "CO2 laser marking"],
+        question: "How should buyers compare wavelength options for a particular plastic using sample marks?",
+        product: "singleSide", sources: ["trumpf", "keyence", "avient"]
+      }
+    ],
     sources: {
+      singleSide: {
+        title: "KINGVAN — Single-side, single-traction laser marking machine",
+        url: "https://kingvanlaser.com/product-1.html",
+        facts: ["KINGVAN describes this model as marking one side of thermal insulation strips and other profiles, with single-traction feeding. No specific laser wavelength or sample result is assumed."]
+      },
+      doubleTraction: {
+        title: "KINGVAN — Single-side, double-traction laser marking machine",
+        url: "https://kingvanlaser.com/product-2.html",
+        facts: ["This model marks one side and uses dual traction for feeding. KINGVAN lists longer thermal insulation strips among its intended uses."]
+      },
+      doubleSide: {
+        title: "KINGVAN — Double-side, single-traction laser marking machine",
+        url: "https://kingvanlaser.com/product-3.html",
+        facts: ["This model uses single-traction feeding and can mark both sides in one pass with matching codes or different information. This does not establish compatibility with any particular barcode standard."]
+      },
       trumpf: {
         title: "TRUMPF — Laser marking of plastics",
         url: "https://www.trumpf.com/en_GB/solutions/applications/laser-marking/laser-marking-plastic/",
         facts: [
-          "Variation in plastic properties and additives can require a different marking solution.",
+          "Variation in plastic properties and additives can require a different marking solution. Sufficient absorption of the laser light matters. The plastic and wavelength affect the result.",
+          "In color change, bleaching can change the pigment while leaving a largely smooth surface. Carbonization darkens a surface and is typically used on light plastics.",
           "Color change, layer ablation and surface foaming are distinct marking mechanisms. Layer ablation obtains contrast from the underlying layer, while foaming can give a light mark on dark material.",
           "The material and laser wavelength matter when evaluating flame-retardant polymers. A result on one formulation is not evidence for every formulation."
         ]
@@ -46,7 +88,8 @@ export const sites = {
         title: "GS1 — 2D readiness and quality verification",
         url: "https://ref.gs1.org/sme-guidance/solution-provider-2d-readiness/1.0.0/",
         facts: [
-          "Application specifications can define verification conditions such as lighting and aperture. Direct part marking quality has dedicated verification considerations.",
+          "Application specifications can define verification conditions such as lighting and aperture. Direct part marking quality has dedicated verification considerations. Direct part marking means putting a code on the part itself.",
+          "When comparing verification setups, consider the light source, image filter or measurement aperture, the type of barcode and the range of module sizes. These are distinct from how the mark is made.",
           "A verification plan can preserve the measurement conditions alongside the result so repeated assessments are comparable."
         ]
       }
@@ -60,14 +103,89 @@ export const sites = {
     templatePath: "blog-shed-line-suction-pump-placement-solids-control.html",
     indexMarker: '<div class="blog-grid" id="blogGrid">',
     audience: "English-speaking drilling equipment buyers and solids control teams",
-    testTopic: "Reading the operating point of a drilling-fluid centrifugal pump after system resistance changes",
+    topics: [
+      {
+        keywords: ["shale shaker", "shale shaker screens", "drilling fluid solids control"],
+        question: "What passes through a shaker screen and why can a finer screen reduce the flow it can handle?",
+        product: "shaker", sources: ["slbShaker", "slbCleaner", "slbCone"]
+      },
+      {
+        keywords: ["mud cleaner", "drilling mud cleaner", "mud cleaner vs shale shaker"],
+        question: "Why does a mud cleaner have a screen below the cones, and where does the liquid go?",
+        product: "cleaner", sources: ["slbCleaner", "slbCone", "slbShaker", "slbDesilter"]
+      },
+      {
+        keywords: ["desander and desilter", "drilling hydrocyclone", "desilter"],
+        question: "What do the two outlets on a drilling hydrocyclone do, and why does cone size matter?",
+        product: "desilter", sources: ["slbDesilter", "slbCone", "slbShaker", "slbCleaner"]
+      },
+      {
+        keywords: ["centrifugal pump curve", "pump head and flow", "pump performance curve"],
+        question: "How can a buyer tell whether a quoted pump head and flow apply at the same point?",
+        product: "komal", sources: ["doe", "ksbCurves", "ksbSystem", "ksbOperating", "ksbHead"]
+      },
+      {
+        keywords: ["pump efficiency", "centrifugal pump power", "pump suction head"],
+        question: "Which values should a buyer compare at one flow when reading two pump offers?",
+        product: "komal", sources: ["ksbCurves", "doe", "ksbSystem", "ksbEfficiency", "ksbHead"]
+      }
+    ],
     sources: {
+      shaker: {
+        title: "CHINA KOMAL — Shale shaker",
+        url: "https://chinakomal.com/product-shale-shaker.html",
+        facts: ["CHINA KOMAL describes a shale shaker as a first stage for removing larger cuttings. The listing describes linear or balanced elliptical motion and an adjustable deck angle."]
+      },
+      cleaner: {
+        title: "CHINA KOMAL — Mud cleaner",
+        url: "https://chinakomal.com/product-mud-cleaner.html",
+        facts: ["CHINA KOMAL lists a compact unit combining a desander, a desilter and a shale shaker. Its configuration is a product example, not a definition of every mud cleaner."]
+      },
+      desilter: {
+        title: "CHINA KOMAL — Desilter",
+        url: "https://chinakomal.com/product-desilter.html",
+        facts: ["The product listing places the desilter after the desander and describes using hydrocyclones to separate fine solids from drilling fluid."]
+      },
+      slbShaker: {
+        title: "SLB Energy Glossary — Shale shaker",
+        url: "https://glossary.slb.com/en/terms/s/shale_shaker",
+        facts: [
+          "Mud flows over a vibrating wire-cloth screen. Liquid and small particles pass through while larger solids stay on the screen and are discarded.",
+          "Finer openings can remove more solids but reduce the flow a given shaker can process. Multiple shakers can share the load."
+        ]
+      },
+      slbCone: {
+        title: "SLB Energy Glossary — Hydrocyclone",
+        url: "https://glossary.slb.com/en/terms/h/hydrocyclone",
+        facts: ["Mud enters the wide upper part of an inverted cone tangentially. Spinning forces solids toward the wall and out the bottom. Cleaner liquid leaves through the top. Cone size distinguishes desanders and desilters."]
+      },
+      slbCleaner: {
+        title: "SLB Energy Glossary — Mud cleaner",
+        url: "https://glossary.slb.com/en/terms/m/mud_cleaner",
+        facts: ["A fine vibrating screen beneath the cones processes the desilter underflow. Liquid passing through that screen returns to the mud system. This can conserve weighting material and liquid while also returning many fine solids."]
+      },
+      slbDesilter: {
+        title: "SLB Energy Glossary — Desilter",
+        url: "https://glossary.slb.com/en/terms/d/desilter",
+        facts: ["A desilter typically uses more, smaller cones than a desander to remove smaller drilled solids. The desilter sits downstream of the desander in the surface mud system."]
+      },
+      ksbHead: {
+        title: "KSB — Pump and system head",
+        url: "https://www.ksb.com/en-global/centrifugal-pump-lexicon/article/head-1115612",
+        facts: ["Pump head is energy supplied to the fluid per unit weight, expressed as a height. Shut-off head is measured at zero flow. The head a pump provides and the head a system needs are distinct."]
+      },
+      ksbEfficiency: {
+        title: "KSB — Pump efficiency",
+        url: "https://www.ksb.com/en-global/centrifugal-pump-lexicon/article/pump-efficiency-1116510",
+        facts: ["Pump efficiency compares hydraulic output with pump input power at a given operating point. Pump set efficiency includes the driver. A maximum efficiency is tied to the specified fluid and speed."]
+      },
       doe: {
         title: "U.S. Department of Energy — Improving Pumping System Performance",
         url: "https://www.energy.gov/sites/prod/files/2014/05/f16/pump.pdf",
         facts: [
           "A centrifugal pump produces different flow rates at different differential pressures. The head-versus-flow curve describes this behavior for the pump configuration.",
           "Manufacturer performance charts can show head, efficiency, shaft power and required net positive suction head across a range of flows.",
+          "Flow is volume per unit time. Fluid power depends on head, flow and the fluid's specific gravity. Pump efficiency is fluid power divided by shaft power. The best efficiency point is where this ratio peaks.",
           "Equipment selection requires the system flow demand and resistance curve. Fluid properties and conditions at the suction source matter when estimating suction conditions."
         ]
       },
