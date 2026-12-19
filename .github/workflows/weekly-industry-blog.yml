@@ -3,14 +3,19 @@ on:
   push:
     branches: [main, master]
   schedule:
+    # Beijing time: Saturday 09:23, 11:47, 15:17, 21:37. Sun-Fri 10:47 checks the same issue.
     - cron: '23 1 * * 6'
+    - cron: '47 3 * * 6'
+    - cron: '17 7 * * 6'
+    - cron: '37 13 * * 6'
+    - cron: '47 2 * * 0-5'
   workflow_dispatch:
     inputs:
       operation:
         description: Operation to run
         type: choice
         default: preview
-        options: [preview, deploy-current]
+        options: [preview, deploy-current, publish-missing]
 permissions: {}
 concurrency:
   group: pages-deployment
@@ -18,13 +23,18 @@ concurrency:
 
 jobs:
   article:
-    if: (github.event_name == 'schedule' && vars.BLOG_PUBLISH_WEEKLY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.operation == 'preview')
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'preview') ||
+      ((github.event_name == 'schedule' || inputs.operation == 'publish-missing') &&
+       github.ref_name == github.event.repository.default_branch && vars.BLOG_PUBLISH_WEEKLY == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write
+      actions: read
     outputs:
-      sha: ${{ steps.commit.outputs.sha }}
+      date: ${{ steps.plan.outputs.date }}
+      sha: ${{ steps.commit.outputs.sha || steps.plan.outputs.sha }}
     env:
       BLOG_SITE: ${{ github.event.repository.name == 'kingvanlaser-website' && 'kingvanlaser' || 'chinakomal' }}
     steps:
@@ -34,15 +44,23 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      - name: Write and fact-check
+      - name: Check this week's article in the repository and on Pages
+        id: plan
+        if: github.event_name == 'schedule' || inputs.operation == 'publish-missing'
         env:
+          BLOG_READ_TOKEN: ${{ github.token }}
+        run: node automation/blog/run.mjs plan --site "$BLOG_SITE"
+      - name: Write and fact-check
+        if: inputs.operation == 'preview' || steps.plan.outputs.action == 'write'
+        env:
+          ISSUE_DATE: ${{ steps.plan.outputs.date }}
           BLOG_API_ENDPOINT: https://api.deepseek.com/chat/completions
           BLOG_MODEL: deepseek-flash
           BLOG_REASONING_OPTIONS: '{"thinking":{"type":"enabled"},"reasoning_effort":"max"}'
           BLOG_WRITER_API_KEY: ${{ secrets.BLOG_WRITER_API_KEY }}
-        run: node automation/blog/run.mjs draft --site "$BLOG_SITE"
+        run: node automation/blog/run.mjs draft --site "$BLOG_SITE" --date "$ISSUE_DATE"
       - name: Save article preview
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.operation == 'preview'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: article-preview
@@ -51,14 +69,18 @@ jobs:
           retention-days: 14
       - name: Commit reviewed article and links
         id: commit
-        if: github.event_name == 'schedule'
+        if: steps.plan.outputs.action == 'write'
         env:
+          ISSUE_DATE: ${{ steps.plan.outputs.date }}
           BLOG_SITES_TOKEN: ${{ github.token }}
-        run: node automation/blog/run.mjs commit --site "$BLOG_SITE"
+        run: node automation/blog/run.mjs commit --site "$BLOG_SITE" --date "$ISSUE_DATE"
 
   deploy:
     needs: article
-    if: always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'deploy-current') || (github.event_name == 'schedule' && needs.article.result == 'success'))
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name == 'push' || inputs.operation == 'deploy-current' ||
+       (needs.article.result == 'success' && needs.article.outputs.sha != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -71,7 +93,8 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ needs.article.outputs.sha || github.sha }}
+          # A delayed push must never deploy a snapshot from before the weekly commit.
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Stage site files
         run: |
@@ -84,7 +107,8 @@ jobs:
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         id: pages
       - name: Confirm new post and blog listing are public
-        if: github.event_name == 'schedule'
+        if: needs.article.outputs.date != ''
         env:
+          ISSUE_DATE: ${{ needs.article.outputs.date }}
           BLOG_SITE: ${{ github.event.repository.name == 'kingvanlaser-website' && 'kingvanlaser' || 'chinakomal' }}
-        run: node automation/blog/run.mjs verify --site "$BLOG_SITE"
+        run: node automation/blog/run.mjs verify --site "$BLOG_SITE" --date "$ISSUE_DATE"

@@ -11,13 +11,14 @@ import { selectCover, verifyCover } from "./covers.mjs";
 const github = "https://api.github.com";
 const githubHeaders = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
 
-async function json(url, label, options = {}) {
+async function json(url, label, options = {}, allowMissing = false) {
   let response;
   try {
     response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(360_000), ...options });
   } catch {
     throw new Error(label + " could not be reached");
   }
+  if (allowMissing && response.status === 404) return null;
   if (!response.ok) throw new Error(label + " returned HTTP " + response.status);
   try {
     return await response.json();
@@ -26,24 +27,38 @@ async function json(url, label, options = {}) {
   }
 }
 
-async function snapshot(site) {
+function githubReadHeaders() {
+  const token = process.env.BLOG_READ_TOKEN;
+  return token ? { ...githubHeaders, Authorization: "Bearer " + token } : githubHeaders;
+}
+
+async function snapshot(site, date) {
   const base = github + "/repos/" + site.repository;
-  const ref = await json(base + "/git/ref/heads/" + site.branch, "GitHub branch", { headers: githubHeaders });
+  const headers = githubReadHeaders();
+  const ref = await json(base + "/git/ref/heads/" + site.branch, "GitHub branch", { headers });
   const head = ref.object?.sha;
   if (!/^[0-9a-f]{40}$/.test(head)) throw new Error("GitHub did not return a commit SHA");
   if (typeof ref.node_id !== "string" || !ref.node_id) throw new Error("GitHub did not return a branch ID");
 
-  async function file(name) {
-    const response = await json(base + "/contents/" + name + "?ref=" + head, name, { headers: githubHeaders });
+  async function file(name, optional = false) {
+    const response = await json(base + "/contents/" + name + "?ref=" + head, name, { headers }, optional);
+    if (optional && response === null) return null;
     if (response.encoding !== "base64") throw new Error("Cannot read " + name + " from GitHub");
     return Buffer.from(response.content, "base64").toString("utf8");
   }
 
-  const [index, sitemap, template] = await Promise.all([file("blog.html"), file("sitemap.xml"), file(site.templatePath)]);
-  return { head, branchId: ref.node_id, index, sitemap, template, file };
+  const [index, sitemap, article] = await Promise.all([file("blog.html"), file("sitemap.xml"), file(postPath(date), true)]);
+  return { head, branchId: ref.node_id, index, sitemap, article, file };
 }
 
-async function businessDate(explicit) {
+// The issue changes at Saturday 09:23 in Shanghai (01:23 UTC), not at midnight.
+export function weeklyDate(timestamp) {
+  const saturday = new Date(new Date(timestamp).getTime() - 83 * 60_000);
+  saturday.setUTCDate(saturday.getUTCDate() - ((saturday.getUTCDay() + 1) % 7));
+  return saturday.toISOString().slice(0, 10);
+}
+
+async function businessDate(explicit, weekly) {
   if (explicit) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(explicit) || !Number.isFinite(Date.parse(explicit))
         || new Date(explicit).toISOString().slice(0, 10) !== explicit) throw new Error("Invalid --date");
@@ -51,16 +66,42 @@ async function businessDate(explicit) {
   }
   let timestamp = new Date();
   const { GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_EVENT_NAME } = process.env;
-  if (GITHUB_EVENT_NAME === "schedule") {
-    const run = await json(github + "/repos/" + GITHUB_REPOSITORY + "/actions/runs/" + GITHUB_RUN_ID, "GitHub run", { headers: githubHeaders });
+  if ((weekly || GITHUB_EVENT_NAME === "schedule") && GITHUB_RUN_ID) {
+    const run = await json(github + "/repos/" + GITHUB_REPOSITORY + "/actions/runs/" + GITHUB_RUN_ID, "GitHub run", { headers: githubReadHeaders() });
     timestamp = new Date(run.created_at);
   }
-  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(timestamp);
-  if (GITHUB_EVENT_NAME !== "schedule") return day;
+  if (weekly || GITHUB_EVENT_NAME === "schedule") return weeklyDate(timestamp);
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(timestamp);
+}
 
-  const saturday = new Date(day + "T00:00:00Z");
-  saturday.setUTCDate(saturday.getUTCDate() - ((saturday.getUTCDay() + 1) % 7));
-  return saturday.toISOString().slice(0, 10);
+function issueLinks(site, date, index, sitemap) {
+  const path = postPath(date);
+  const cards = [...index.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)]
+    .map(match => match[0]).filter(card => card.includes('href="' + path + '"'));
+  const entries = sitemap.split("<loc>" + site.url + "/" + path + "</loc>").length - 1;
+  return { cards, entries };
+}
+
+export function issueExists(site, date, { index, sitemap, article }) {
+  const { cards, entries } = issueLinks(site, date, index, sitemap);
+  if (article === null && !cards.length && !entries && !index.includes(postPath(date)) && !sitemap.includes(postPath(date))) return false;
+  if (article && cards.length === 1 && entries === 1) return true;
+  throw new Error("Inconsistent article, listing or sitemap for " + date + ". Refusing to overwrite or duplicate it.");
+}
+
+async function planPublication(site, date) {
+  const state = await snapshot(site, date);
+  let action = "write";
+  if (issueExists(site, date, state)) {
+    action = await isPublished(site, date) ? "skip" : "deploy";
+  }
+  const note = "Weekly blog " + date + " for " + site.name + " - " + action;
+  console.log(note);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, note + "\n");
+  if (process.env.GITHUB_OUTPUT) {
+    const output = "date=" + date + "\naction=" + action + "\n";
+    await appendFile(process.env.GITHUB_OUTPUT, output + (action === "deploy" ? "sha=" + state.head + "\n" : ""));
+  }
 }
 
 function writerConfig() {
@@ -209,9 +250,10 @@ export function validateArticle(article, sources, titles, keyword) {
 }
 
 async function generate(site, date, out, revise) {
-  const { head, branchId, index, sitemap, template, file } = await snapshot(site);
+  const state = await snapshot(site, date);
+  const { head, branchId, index, sitemap, file } = state;
   await mkdir(out, { recursive: true });
-  const listed = index.includes('href="' + postPath(date) + '"');
+  const listed = issueExists(site, date, state);
   if (revise && !listed) throw new Error("The article to revise is not in the blog listing");
   if (listed && !revise) {
     await writeFile(join(out, "manifest.json"), JSON.stringify({ site: site.repository, date, head, branchId, existing: true }));
@@ -219,7 +261,8 @@ async function generate(site, date, out, revise) {
     return;
   }
   const config = writerConfig();
-  const original = revise ? await file(postPath(date)) : "";
+  const template = await file(site.templatePath);
+  const original = revise ? state.article : "";
   const previousTitle = original.match(/<h1>([^<]+)<\/h1>/)?.[1]
     ?.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
   if (revise && !previousTitle) throw new Error("Could not read the published article title");
@@ -309,25 +352,28 @@ async function commitArticle(site, date, out) {
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "sha=" + version + "\n");
 }
 
+async function isPublished(site, date) {
+  const articleUrl = site.url + "/" + postPath(date);
+  const cacheKey = "?version=" + Date.now();
+  try {
+    const [article, listing, sitemap] = await Promise.all([articleUrl, site.url + "/blog.html", site.url + "/sitemap.xml"].map(async url => {
+      const response = await fetch(url + cacheKey, { signal: AbortSignal.timeout(12_000) });
+      return response.ok ? response.text() : "";
+    }));
+    const { cards, entries } = issueLinks(site, date, listing, sitemap);
+    return article.includes('content="' + articleUrl + '"') && cards.length === 1 && entries === 1
+      && await verifyCover(site, article, cards[0]);
+  } catch {
+    return false;
+  }
+}
+
 async function verifyPublication(site, date) {
-  const path = postPath(date);
-  const articleUrl = site.url + "/" + path;
-  const version = Date.now();
-  const cacheKey = "?version=" + version;
+  const articleUrl = site.url + "/" + postPath(date);
   for (let attempt = 0; attempt < 24; attempt++) {
-    try {
-      const [article, listing] = await Promise.all([articleUrl, site.url + "/blog.html"].map(async url => {
-        const response = await fetch(url + cacheKey, { signal: AbortSignal.timeout(12_000) });
-        return response.ok ? response.text() : "";
-      }));
-      const card = [...listing.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)]
-        .find(match => match[0].includes('href="' + path + '"'))?.[0];
-      if (article.includes('content="' + articleUrl + '"') && card && await verifyCover(site, article, card)) {
-        console.log("Published and linked at " + articleUrl);
-        return;
-      }
-    } catch {
-      // Retry while GitHub Pages builds and serves the branch.
+    if (await isPublished(site, date)) {
+      console.log("Published and linked at " + articleUrl);
+      return;
     }
     if (attempt < 23) await pause(15_000);
   }
@@ -338,12 +384,13 @@ export async function main(args = process.argv.slice(2)) {
   const { positionals: [command], values } = parseArgs({ args, allowPositionals: true, options: {
     site: { type: "string" }, date: { type: "string" }, out: { type: "string", default: "blog-preview" }, revise: { type: "boolean" }
   } });
-  if (!Object.hasOwn(sites, values.site) || !["draft", "commit", "verify"].includes(command)) {
-    throw new Error("Usage: node automation/blog/run.mjs draft|commit|verify --site chinakomal|kingvanlaser [--date YYYY-MM-DD] [--out path]");
+  if (!Object.hasOwn(sites, values.site) || !["plan", "draft", "commit", "verify"].includes(command)) {
+    throw new Error("Usage: node automation/blog/run.mjs plan|draft|commit|verify --site chinakomal|kingvanlaser [--date YYYY-MM-DD] [--out path]");
   }
   const site = sites[values.site];
-  const date = await businessDate(values.date);
-  if (command === "draft") await generate(site, date, values.out, values.revise === true);
+  const date = await businessDate(values.date, command === "plan");
+  if (command === "plan") await planPublication(site, date);
+  else if (command === "draft") await generate(site, date, values.out, values.revise === true);
   else if (command === "commit") await commitArticle(site, date, values.out);
   else await verifyPublication(site, date);
 }
